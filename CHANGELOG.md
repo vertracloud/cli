@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/vertracloud/cli/compare/v0.4.0...v0.4.1) (2026-12-03)
+
+
+### Features
+
+* **moves:** list and show region moves of apps and databases ([08292f1](https://github.com/vertracloud/cli/commit/08292f17a1b7817bca017e4792d2a5d2bab934e0))
+
 ## [0.4.0](https://github.com/vertracloud/cli/compare/v0.3.11...v0.4.0) (2026-11-27)
 
 
