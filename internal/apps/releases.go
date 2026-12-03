@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/vertracloud/cli/internal/moves"
 	"github.com/vertracloud/cli/internal/ui"
 	"github.com/vertracloud/sdk-api-go/rest"
 	"github.com/vertracloud/sdk-api-go/vertracloud"
@@ -137,6 +138,34 @@ func releases(ctx context.Context, client *vertracloud.Client, args []string) (a
 		})
 	}
 	return ui.Presentation{JSON: result, Human: rows}, nil
+}
+
+func moveHistory(ctx context.Context, client *vertracloud.Client, args []string) (any, error) {
+	show := len(args) > 0 && args[0] == "show"
+	if show {
+		args = args[1:]
+	}
+	f := fs("app moves")
+	limit := f.Int("limit", 0, "maximum number of moves")
+	pos, err := parse(f, args, map[string]bool{"--limit": true}, nil)
+	if err != nil {
+		return nil, err
+	}
+	if show {
+		id, moveID, err := idAndRelease(ctx, client, pos, "app moves show")
+		if err != nil {
+			return nil, err
+		}
+		return moves.Show(ctx, client.Apps.Moves(), id, moveID)
+	}
+	id, rest, err := requireID(ctx, client, pos, "app moves")
+	if err != nil {
+		return nil, err
+	}
+	if len(rest) != 0 {
+		return nil, errors.New("app moves accepts one app id")
+	}
+	return moves.List(ctx, client.Apps.Moves(), id, *limit)
 }
 
 func releaseLog(ctx context.Context, client *vertracloud.Client, args []string) (any, error) {

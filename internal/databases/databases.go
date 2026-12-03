@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/vertracloud/cli/internal/apps"
+	"github.com/vertracloud/cli/internal/moves"
 	"github.com/vertracloud/cli/internal/ui"
 	"github.com/vertracloud/sdk-api-go/rest"
 	"github.com/vertracloud/sdk-api-go/vertracloud"
@@ -48,6 +49,8 @@ func Run(ctx context.Context, client *vertracloud.Client, command string, args [
 		return metrics(ctx, client, args)
 	case "credentials":
 		return credentials(ctx, client, args)
+	case "moves":
+		return moveHistory(ctx, client, args)
 	default:
 		return nil, fmt.Errorf("unknown db command %q", command)
 	}
@@ -561,6 +564,45 @@ func status(ctx context.Context, client *vertracloud.Client, args []string) (any
 	}
 	database := <-databaseCh
 	return ui.WithResources(item, map[string]ui.Resource{database.ID: {Name: database.Name, RAM: database.RAM}}), nil
+}
+
+func moveHistory(ctx context.Context, client *vertracloud.Client, args []string) (any, error) {
+	show := len(args) > 0 && args[0] == "show"
+	if show {
+		args = args[1:]
+	}
+	fs := flags("db moves")
+	limit := fs.Int("limit", 0, "maximum number of moves")
+	args = intermixFlags(args, map[string]bool{"--limit": true}, nil)
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if show {
+		var moveID string
+		switch fs.NArg() {
+		case 1:
+			moveID = fs.Arg(0)
+			fs = flags("db moves show")
+			_ = fs.Parse(nil)
+		case 2:
+			moveID = fs.Arg(1)
+			rest := fs.Arg(0)
+			fs = flags("db moves show")
+			_ = fs.Parse([]string{rest})
+		default:
+			return nil, errors.New("db moves show needs [<database-id>] <move-id>")
+		}
+		id, err := resolveID(ctx, client, fs)
+		if err != nil {
+			return nil, err
+		}
+		return moves.Show(ctx, client.Databases.Moves(), id, moveID)
+	}
+	id, err := resolveID(ctx, client, fs)
+	if err != nil {
+		return nil, err
+	}
+	return moves.List(ctx, client.Databases.Moves(), id, *limit)
 }
 
 func metrics(ctx context.Context, client *vertracloud.Client, args []string) (any, error) {

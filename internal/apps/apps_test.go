@@ -275,6 +275,7 @@ type fakeApps struct {
 	stream          *vertracloud.ApplicationRealtimeEventStream
 	files           fakeFiles
 	releases        fakeReleases
+	moves           *fakeMoves
 	analytics       fakeAnalytics
 	domains         fakeDomains
 	configBody      *vertracloud.ApplicationUpdateConfigBody
@@ -373,6 +374,7 @@ func (f *fakeApps) Network() vertracloud.AppsNetworkService     { return &f.netw
 func (f *fakeApps) Domains() vertracloud.AppsDomainsService     { return &f.domains }
 func (f *fakeApps) Envs() vertracloud.AppsEnvsService           { return fakeEnvs{} }
 func (f *fakeApps) Releases() vertracloud.AppsReleasesService   { return &f.releases }
+func (f *fakeApps) Moves() vertracloud.ResourceMovesService     { return f.moves }
 func (f *fakeApps) Files() vertracloud.AppsFilesService         { return &f.files }
 func (f *fakeApps) Analytics() vertracloud.AppsAnalyticsService { return &f.analytics }
 

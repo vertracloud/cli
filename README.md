@@ -63,7 +63,7 @@ Your key is stored in `~/.vertracloud/config.json`, readable only by your user. 
 | Command | What it does |
 |---|---|
 | `vertra auth login\|whoami\|logout` | Connect and inspect your account. |
-| `vertra app ...` | List, inspect, start, stop, restart, deploy, configure and delete applications; releases and rollback; logs, metrics, Web Analytics (`app analytics`, `errors`, `performance`, `requests`), environment variables, files and domains. |
+| `vertra app ...` | List, inspect, start, stop, restart, deploy, configure and delete applications; releases and rollback; region moves (`app moves`); logs, metrics, Web Analytics (`app analytics`, `errors`, `performance`, `requests`), environment variables, files and domains. |
 | `vertra image ...` | Docker images: build from a folder or `.zip`, list, inspect, rename and describe, rebuild, build logs, create apps from an image and delete. |
 | `vertra template ...` | Templates: browse the catalog, check a manifest folder, use a template (deploy), create private templates and share links. |
 | `vertra stack ...` | Stacks (apps, databases and Blob folders created together by a template): list, inspect, rename, update to a newer template version and delete. |
@@ -163,6 +163,19 @@ vertra app rollback [<id>] <release-id> [--env]     # go back to that version an
 ```
 
 `rollback` is available on every plan. It shows what will happen and asks before it runs; pass `--yes` in automation. With `--env` it also restores the environment variables saved with that version: it lists only their names and whether each one would be added, modified or removed, never the values, and needs an API key with the `apps:envs` scope. Without `--env` your current variables stay as they are.
+
+### Region moves
+
+Moving an application or database to another region is done from the dashboard. The CLI reads the moves:
+
+```bash
+vertra app moves [<id>] [--limit N]         # most recent first (1 to 20, default 5): regions, status, phase, progress
+vertra app moves show [<id>] <move-id>      # one move, with the reason when it did not finish and the result when it did
+vertra db moves [<id>] [--limit N]
+vertra db moves show [<id>] <move-id>
+```
+
+While a move is queued or running, `vertra app status` and `vertra db status` show the resource as moving and `--json` carries `move_job_id` (the `<move-id>` to follow). The `reason` of a move that was rolled back or failed is shown as a short text.
 
 ### Deploy behavior
 

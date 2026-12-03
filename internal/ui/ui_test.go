@@ -483,3 +483,10 @@ func TestDetailShowsRegionAndNode(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusWordShowsMoving(t *testing.T) {
+	word, _ := statusWord(map[string]any{"running": true, "move_job_id": "mv-1"}, "en")
+	if word != "● moving region" {
+		t.Fatalf("word = %q", word)
+	}
+}

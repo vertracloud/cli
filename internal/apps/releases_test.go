@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vertracloud/cli/internal/moves"
 	"github.com/vertracloud/cli/internal/ui"
 	"github.com/vertracloud/sdk-api-go/rest"
 	"github.com/vertracloud/sdk-api-go/vertracloud"
@@ -196,5 +197,80 @@ func TestReleasesTableStripsEscapesFromMessageAndAuthor(t *testing.T) {
 	}
 	if !strings.Contains(s, "fix bug") || !strings.Contains(s, "mallory") || strings.Contains(s, "second line") {
 		t.Fatalf("table text: %q", s)
+	}
+}
+
+type fakeMoves struct {
+	listID    string
+	listLimit int
+	getID     string
+	getMove   string
+	notFound  bool
+}
+
+func (f *fakeMoves) List(_ context.Context, id string, p *vertracloud.ResourceMovesParams, _ ...rest.RequestOpt) ([]vertracloud.ResourceMove, error) {
+	f.listID, f.listLimit = id, p.Limit
+	return []vertracloud.ResourceMove{{
+		ID: "mv-1", FromRegion: vertracloud.RegionNewYork, ToRegion: vertracloud.RegionSaoPaulo,
+		Status: vertracloud.ResourceMoveStatusRunning, Phase: vertracloud.ResourceMovePhaseCopying,
+		Progress: &vertracloud.ResourceMoveProgress{Percent: 40},
+	}, {
+		ID: "mv-0", FromRegion: vertracloud.RegionSaoPaulo, ToRegion: vertracloud.RegionNewYork,
+		Status: vertracloud.ResourceMoveStatusRolledBack, Phase: vertracloud.ResourceMovePhaseRollingBack, Reason: vertracloud.ErrCodeMoveTimeout,
+	}}, nil
+}
+
+func (f *fakeMoves) Get(_ context.Context, id, moveID string, _ ...rest.RequestOpt) (vertracloud.ResourceMove, error) {
+	f.getID, f.getMove = id, moveID
+	if f.notFound {
+		return vertracloud.ResourceMove{}, &rest.APIError{Status: 404, Code: vertracloud.ErrCodeMoveNotFound, Message: "x"}
+	}
+	return vertracloud.ResourceMove{ID: moveID, FromRegion: vertracloud.RegionNewYork, ToRegion: vertracloud.RegionSaoPaulo, Status: vertracloud.ResourceMoveStatusReady,
+		Result: &vertracloud.ResourceMoveResult{Address: "app.example.test"}}, nil
+}
+
+func TestMovesListAndShow(t *testing.T) {
+	ui.Locale = "en"
+	fm := &fakeMoves{}
+	apps := &fakeApps{moves: fm}
+	got, err := run(t, apps, "moves", "app-1", "--limit", "3")
+	p, ok := got.(ui.Presentation)
+	if err != nil || !ok || fm.listID != "app-1" || fm.listLimit != 3 {
+		t.Fatalf("got=%#v err=%v fake=%+v", got, err, fm)
+	}
+	text, _ := p.Human.(string)
+	for _, want := range []string{"ny → sp", "running", "copying data", "40%", "rolled back"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("list missing %q:\n%s", want, text)
+		}
+	}
+	if _, err := run(t, apps, "moves", "app-1", "--limit", "21"); err == nil {
+		t.Fatal("limit above 20 must fail locally")
+	}
+
+	got, err = run(t, apps, "moves", "show", "app-1", "mv-9")
+	p, _ = got.(ui.Presentation)
+	detail, _ := p.Human.(string)
+	if err != nil || fm.getID != "app-1" || fm.getMove != "mv-9" || !strings.Contains(detail, "app.example.test") {
+		t.Fatalf("detail=%q err=%v fake=%+v", detail, err, fm)
+	}
+
+	fm.notFound = true
+	if _, err = run(t, apps, "moves", "show", "app-1", "mv-9"); err == nil || !strings.Contains(err.Error(), "Move not found") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestMovesReasonIsTranslated(t *testing.T) {
+	ui.Locale = "en"
+	if got := moves.Reason(vertracloud.ErrCodeMoveTimeout); got != "The move took too long." {
+		t.Fatalf("reason = %q", got)
+	}
+	if got := moves.Reason("SOMETHING_NEW"); got != "SOMETHING_NEW" {
+		t.Fatalf("unknown reason = %q", got)
+	}
+	detail := moves.DetailText(vertracloud.ResourceMove{ID: "mv", Status: vertracloud.ResourceMoveStatusRolledBack, Reason: vertracloud.ErrCodeMoveTimeout})
+	if !strings.Contains(detail, "The move took too long. (MOVE_TIMEOUT)") {
+		t.Fatalf("detail = %q", detail)
 	}
 }

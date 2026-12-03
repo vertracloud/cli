@@ -429,3 +429,41 @@ func TestPasswordResetDoesNotLookTheDatabaseUp(t *testing.T) {
 		t.Fatalf("err=%v stderr=%q", err, stderr)
 	}
 }
+
+type movesFake struct {
+	vertracloud.DatabasesService
+	svc *dbMovesSvc
+}
+
+type dbMovesSvc struct{ listID, getID, getMove string }
+
+func (s *dbMovesSvc) List(_ context.Context, id string, _ *vertracloud.ResourceMovesParams, _ ...rest.RequestOpt) ([]vertracloud.ResourceMove, error) {
+	s.listID = id
+	return nil, nil
+}
+
+func (s *dbMovesSvc) Get(_ context.Context, id, moveID string, _ ...rest.RequestOpt) (vertracloud.ResourceMove, error) {
+	s.getID, s.getMove = id, moveID
+	return vertracloud.ResourceMove{ID: moveID, Status: vertracloud.ResourceMoveStatusReady}, nil
+}
+
+func (f *movesFake) Moves() vertracloud.ResourceMovesService { return f.svc }
+
+func TestMovesListAndShow(t *testing.T) {
+	t.Setenv("CI", "1")
+	fake := &movesFake{svc: &dbMovesSvc{}}
+	client := &vertracloud.Client{Databases: fake}
+	got, err := Run(context.Background(), client, "moves", []string{"db-1", "--limit", "2"})
+	if err != nil || fake.svc.listID != "db-1" {
+		t.Fatalf("list: %v %+v", err, fake.svc)
+	}
+	if p, ok := got.(ui.Presentation); !ok || p.Human == nil {
+		t.Fatalf("got = %#v", got)
+	}
+	if _, err := Run(context.Background(), client, "moves", []string{"show", "db-1", "mv-1"}); err != nil || fake.svc.getID != "db-1" || fake.svc.getMove != "mv-1" {
+		t.Fatalf("show: %v %+v", err, fake.svc)
+	}
+	if _, err := Run(context.Background(), client, "moves", []string{"--limit", "99", "db-1"}); err == nil {
+		t.Fatal("limit above 20 must fail")
+	}
+}

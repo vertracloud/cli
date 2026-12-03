@@ -58,6 +58,8 @@ func RunWithOptions(ctx context.Context, client *vertracloud.Client, command str
 		return config(ctx, client, args)
 	case "releases":
 		return releases(ctx, client, args)
+	case "moves":
+		return moveHistory(ctx, client, args)
 	case "rollback":
 		return rollback(ctx, client, args, jsonMode)
 	case "upload", "create":
@@ -288,6 +290,9 @@ func list(ctx context.Context, client *vertracloud.Client, args []string) (any, 
 			rows[i]["installing"] = item.Installing != nil && *item.Installing
 			if item.RestoreJobID != nil {
 				rows[i]["restore_job_id"] = *item.RestoreJobID
+			}
+			if item.MoveJobID != nil {
+				rows[i]["move_job_id"] = *item.MoveJobID
 			}
 			rows[i]["cpu"], rows[i]["ram_used"] = item.CPU, item.RAM
 		}
